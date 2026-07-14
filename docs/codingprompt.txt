@@ -1,0 +1,112 @@
+# DataFinder项目编码提示词
+
+## 项目信息
+- 项目名称: datafinder（政务智能管理与智能问数系统）
+- 技术栈: Python 3.11 + Tornado Web Framework + SQLite3 + WebSocket + OpenAI API
+- 架构模式: MVC
+- UI框架: Layui（优先）+ Bootstrap（补充）
+
+## 系统架构
+### 用户侧-前台
+- 路径: `/`、`/register`、`/logout`、`/index`、`/ws`
+- 模板: `app/templates/`目录下
+- 功能: 用户登录、注册、智能对话、数字员工、天气、新闻、音乐、电影、报表、历史记录
+
+### 管理侧-后台
+- 路径: `/admin`、`/admin/index`、`/admin/users`、`/admin/roles`等
+- 模板: `app/templates/admin/`目录下
+- 功能: 用户管理、角色管理、功能管理、菜单管理、数据管理、采集管理、数字员工、模型引擎、大屏展示
+
+## 核心规则
+1. 严格遵循MVC架构，数据访问逻辑放在Model层，业务逻辑放在Controller层
+2. 所有数据库操作必须使用参数化查询，防止SQL注入
+3. 密码必须使用PBKDF2_HMAC算法加密存储，配合随机salt
+4. 使用Tornado安全Cookie进行会话管理，启用XSRF保护
+5. 编码规范：UTF-8，4空格缩进，snake_case变量命名，PascalCase类命名
+6. 用户侧模板放在`app/templates/`，后台模板放在`app/templates/admin/`
+7. UI优先使用Layui组件，Bootstrap仅作为补充
+
+## 开发流程
+1. 阅读相关文件的最新内容
+2. 理解现有代码结构和风格
+3. 编写代码时保持与现有代码风格一致
+4. 修改代码后进行测试验证
+5. 更新docs目录下的相关文档
+
+## 文件路径约定
+- 控制器: app/controllers/
+- 模型: app/models/
+- 用户侧模板: app/templates/
+- 后台模板: app/templates/admin/
+- 静态资源: app/static/
+- 测试: test/
+
+## 路由配置
+
+### 用户侧-前台路由 (http://xxx/)
+| 路由 | 处理器 | 描述 |
+|------|--------|------|
+| `/` | LoginHandler | 用户登录页面 |
+| `/logout` | LogoutHandler | 用户登出操作 |
+| `/index` | IndexHandler | 用户首页（智能对话） |
+| `/ws` | WebSocketHandler | WebSocket实时通信 |
+
+### 管理侧-后台路由 (http://xxx/admin/)
+| 路由 | 处理器 | 描述 |
+|------|--------|------|
+| `/admin` | AdminLoginHandler | 后台登录页面 |
+| `/admin/logout` | AdminLogoutHandler | 后台登出操作 |
+| `/admin/index` | AdminIndexHandler | 后台首页 |
+| `/admin/users` | AdminUserHandler | 用户管理 |
+| `/admin/roles` | AdminRoleHandler | 角色管理 |
+| `/admin/menus` | AdminMenuHandler | 菜单管理 |
+| `/admin/data` | AdminDataHandler | 数据管理 |
+| `/admin/crawler` | AdminCrawlerHandler | 采集管理 |
+| `/admin/agent` | AdminAgentHandler | 数字员工 |
+| `/admin/model` | AdminModelHandler | 模型引擎 |
+| `/admin/dashboard` | AdminDashboardHandler | 数智大屏 |
+| `/admin/opinion` | AdminOpinionHandler | 舆情大屏 |
+
+### 路由设计原则
+1. **前后台分离**: 用户侧使用根路径，后台使用`/admin/`前缀
+2. **RESTful风格**: 使用名词复数形式（users, roles, menus）
+3. **统一命名**: 处理器命名遵循`{Module}{Action}Handler`格式
+4. **权限控制**: 后台路由使用`tornado.web.authenticated`装饰器
+5. **WebSocket独立**: `/ws`作为实时通信端点
+
+## 数据库配置
+- 数据库文件: database/finderos.db
+- 连接方式: 通过app/models/db.py中的get_connection()获取
+
+### 数据库表
+- users: 用户表（id, username, password_hash, salt, role_id, status, create_at, update_at）
+- roles: 角色表（id, name, description, permissions, create_at, update_at）
+- chat_history: 对话历史表（id, user_id, message, response, message_type, model_name, create_at）
+- menus: 菜单表（id, name, url, parent_id, icon, sort_order, status, create_at）
+
+## 安全注意事项
+- 禁止明文存储密码
+- 必须验证所有用户输入
+- 使用set_secure_cookie设置会话
+- 所有POST表单必须包含{% module xsrf_form_html() %}
+- 后台管理功能需要验证用户角色为管理员
+
+## 错误处理
+- 登录失败返回401状态码
+- 参数错误返回400状态码
+- 无权限访问返回403状态码
+- 数据库操作异常进行适当处理
+
+## WebSocket消息格式
+```json
+{
+    "type": "chat|ping|stream|error",
+    "content": "消息内容",
+    "user_id": "用户ID",
+    "session_id": "会话ID"
+}
+```
+
+## 角色权限
+- 管理员（role_id=1）: 可访问所有功能
+- 普通用户（role_id=2）: 仅可访问用户侧功能

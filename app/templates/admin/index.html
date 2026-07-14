@@ -1,0 +1,137 @@
+{% extends "admin/base.html" %}
+
+{% block body %}
+<div class="layui-row">
+    <div class="layui-col-md3">
+        <div class="layui-card">
+            <div class="layui-card-header">用户总数</div>
+            <div class="layui-card-body">
+                <div class="stat-value">1,258</div>
+                <div class="stat-label">总用户数</div>
+                <div class="stat-trend up">+12.5%</div>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md3">
+        <div class="layui-card">
+            <div class="layui-card-header">活跃用户</div>
+            <div class="layui-card-body">
+                <div class="stat-value">892</div>
+                <div class="stat-label">本月活跃</div>
+                <div class="stat-trend up">+8.3%</div>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md3">
+        <div class="layui-card">
+            <div class="layui-card-header">数据采集</div>
+            <div class="layui-card-body">
+                <div class="stat-value">5,632</div>
+                <div class="stat-label">采集任务数</div>
+                <div class="stat-trend up">+23.1%</div>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md3">
+        <div class="layui-card">
+            <div class="layui-card-header">AI对话</div>
+            <div class="layui-card-body">
+                <div class="stat-value">12,856</div>
+                <div class="stat-label">对话次数</div>
+                <div class="stat-trend up">+35.7%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="layui-row" style="margin-top: 20px;">
+    <div class="layui-col-md8">
+        <div class="layui-card">
+            <div class="layui-card-header">数据统计图表</div>
+            <div class="layui-card-body">
+                <div style="height: 300px; background: #f8f9fa; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #999;">
+                    图表区域 - 待接入可视化组件
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="layui-col-md4">
+        <div class="layui-card">
+            <div class="layui-card-header">最近操作</div>
+            <div class="layui-card-body">
+                <ul class="layui-timeline">
+                    <li class="layui-timeline-item">
+                        <i class="layui-icon layui-timeline-axis layui-icon-circle"></i>
+                        <div class="layui-timeline-content layui-text">
+                            <h3 class="layui-timeline-title">刚刚</h3>
+                            <p>管理员登录系统</p>
+                        </div>
+                    </li>
+                    <li class="layui-timeline-item">
+                        <i class="layui-icon layui-timeline-axis layui-icon-circle"></i>
+                        <div class="layui-timeline-content layui-text">
+                            <h3 class="layui-timeline-title">10分钟前</h3>
+                            <p>新增用户：张三</p>
+                        </div>
+                    </li>
+                    <li class="layui-timeline-item">
+                        <i class="layui-icon layui-timeline-axis layui-icon-circle"></i>
+                        <div class="layui-timeline-content layui-text">
+                            <h3 class="layui-timeline-title">30分钟前</h3>
+                            <p>数据采集任务完成</p>
+                        </div>
+                    </li>
+                    <li class="layui-timeline-item">
+                        <i class="layui-icon layui-timeline-axis layui-icon-circle"></i>
+                        <div class="layui-timeline-content layui-text">
+                            <h3 class="layui-timeline-title">1小时前</h3>
+                            <p>AI对话次数突破1万</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .layui-card {
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+    .layui-card-header {
+        font-weight: 600;
+        color: #333;
+        background: #fff;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    .layui-card-body {
+        padding: 20px;
+    }
+    .stat-value {
+        font-size: 32px;
+        font-weight: 700;
+        color: #667eea;
+        margin-bottom: 5px;
+    }
+    .stat-label {
+        font-size: 13px;
+        color: #999;
+        margin-bottom: 10px;
+    }
+    .stat-trend {
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 4px;
+        display: inline-block;
+    }
+    .stat-trend.up {
+        background: #e8f5e9;
+        color: #4caf50;
+    }
+    .stat-trend.down {
+        background: #ffebee;
+        color: #f44336;
+    }
+</style>
+{% end %}
