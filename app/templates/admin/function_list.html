@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card"><div class="layui-card-body"><div class="layui-row">
+    <div class="layui-col-md6">
+        <input type="text" id="searchKeyword" placeholder="搜索功能名" class="layui-input" style="width:220px;display:inline-block;">
+        <button class="layui-btn layui-btn-normal" id="searchBtn"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+    </div>
+    <div class="layui-col-md6" style="text-align:right;">
+        <button class="layui-btn" id="addTopBtn"><i class="layui-icon layui-icon-add-1"></i> 新增一级功能</button>
+    </div>
+</div></div></div>
+<div class="layui-card"><div class="layui-card-body" style="padding:0;">
+    <table id="funcTable" lay-filter="funcTable"></table>
+</div></div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['table','form','layer'], function(){
+    var table = layui.table, form = layui.form, layer = layui.layer, $ = layui.$;
+
+    var tableIns = table.render({
+        elem:'#funcTable', url:'/admin/api/functions', page:true, limit:20, limits:[20],
+        cols:[[
+            {field:'id',title:'ID',width:60},{field:'name',title:'名称',width:150},
+            {field:'icon',title:'图标',width:120, templet:function(d){
+                return d.icon ? '<i class="layui-icon '+d.icon+'" style="font-size:18px;"></i> '+d.icon : '<span style="color:#ccc;">无</span>';
+            }},
+            {field:'route',title:'路由',width:180},
+            {field:'parent_name',title:'父级',width:120},
+            {field:'sort_order',title:'排序',width:70},
+            {field:'status',title:'状态',width:70, templet:function(d){
+                return d.status == 1 ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge">禁用</span>';
+            }},
+            {fixed:'right',title:'操作',width:250, templet:function(d){
+                var h = '<a class="layui-btn layui-btn-xs" lay-event="addChild">添加子功能</a> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="edit">修改</a> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="toggle">'+(d.status==1?'禁用':'启用')+'</a> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>';
+                return h;
+            }}
+        ]],
+        parseData:function(res){return{code:res.code,count:res.data.total,data:res.data.rows};}
+    });
+
+    $('#searchBtn').click(function(){ tableIns.reload({where:{keyword:$('#searchKeyword').val()},page:{curr:1}}); });
+
+    function loadParentOptions(selectEl, currentId){
+        $.get('/admin/api/functions', function(res){
+            var tree = res.data.tree;
+            var html = '<option value="0">无（一级功能）</option>';
+            function walk(list, prefix){
+                layui.each(list, function(i, f){
+                    if(f.id != currentId){
+                        html += '<option value="'+f.id+'">'+prefix+f.name+'</option>';
+                        if(f.children && f.children.length>0) walk(f.children, prefix+'  |- ');
+                    }
+                });
+            }
+            walk(tree, '');
+            $(selectEl).html(html);
+            form.render('select');
+        });
+    }
+
+    function openForm(title, data, callback){
+        var isEdit = !!data;
+        var content = '<form class="layui-form" style="padding:20px;">'+
+            '<input type="hidden" name="func_id" value="'+(isEdit?data.id:'')+'">'+
+            '<div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input type="text" name="name" value="'+(isEdit?data.name:'')+'" lay-verify="required" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">图标</label><div class="layui-input-block"><input type="text" name="icon" value="'+(isEdit?(data.icon||''):'')+'" placeholder="layui-icon-xxx" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">路由</label><div class="layui-input-block"><input type="text" name="route" value="'+(isEdit?(data.route||''):'')+'" placeholder="/admin/xxx" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">父级</label><div class="layui-input-block"><select name="parent_id" id="parentSelect"></select></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">排序</label><div class="layui-input-block"><input type="number" name="sort_order" value="'+(isEdit?(data.sort_order||0):0)+'" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">状态</label><div class="layui-input-block"><select name="status"><option value="1" '+((isEdit && data.status==1)?'selected':'')+'>启用</option><option value="0" '+((isEdit && data.status==0)?'selected':'')+'>禁用</option></select></div></div>'+
+            '</form>';
+        layer.open({type:1,title:title,area:'500px',content:content,btn:['保存','取消'],
+            success:function(layero){ loadParentOptions('#parentSelect', isEdit?data.id:null); },
+            yes:function(idx){
+                var payload = {};
+                $(idx).find('input,select').each(function(){ payload[this.name] = this.value; });
+                if(!payload.name) return layer.msg('请输入名称');
+                payload.parent_id = parseInt(payload.parent_id)||0;
+                payload.sort_order = parseInt(payload.sort_order)||0;
+                payload.status = parseInt(payload.status);
+                var url = isEdit ? '/admin/api/functions/'+data.id : '/admin/api/functions';
+                var method = isEdit ? 'PUT' : 'POST';
+                $.ajax({url:url,type:method,contentType:'application/json',data:JSON.stringify(payload),
+                    success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('操作成功');}else layer.msg(r.msg);}});
+        }});
+    }
+
+    $('#addTopBtn').click(function(){ openForm('新增一级功能', null); });
+
+    table.on('tool(funcTable)', function(obj){
+        var d = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定删除？有子功能时无法删除',function(idx){
+                $.ajax({url:'/admin/api/functions/'+d.id,type:'DELETE',success:function(r){
+                    layer.close(idx); if(r.code===0){tableIns.reload();layer.msg('删除成功');}else layer.msg(r.msg);
+                }});
+            });
+        } else if(obj.event === 'toggle'){
+            $.ajax({url:'/admin/api/functions/'+d.id,type:'PATCH',success:function(r){
+                if(r.code===0){tableIns.reload();layer.msg(r.msg);}
+            }});
+        } else if(obj.event === 'edit'){
+            openForm('修改功能', d);
+        } else if(obj.event === 'addChild'){
+            layer.open({type:1,title:'添加子功能（父级：'+d.name+'）',area:'500px',
+                content:'<form class="layui-form" style="padding:20px;"><input type="hidden" id="f_parent_id" value="'+d.id+'">'+
+                '<div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input type="text" id="f_name" lay-verify="required" class="layui-input"></div></div>'+
+                '<div class="layui-form-item"><label class="layui-form-label">图标</label><div class="layui-input-block"><input type="text" id="f_icon" placeholder="layui-icon-xxx" class="layui-input"></div></div>'+
+                '<div class="layui-form-item"><label class="layui-form-label">路由</label><div class="layui-input-block"><input type="text" id="f_route" placeholder="/admin/xxx" class="layui-input"></div></div>'+
+                '<div class="layui-form-item"><label class="layui-form-label">排序</label><div class="layui-input-block"><input type="number" id="f_sort" value="0" class="layui-input"></div></div>'+
+                '<div class="layui-form-item"><label class="layui-form-label">状态</label><div class="layui-input-block"><select id="f_status"><option value="1">启用</option><option value="0">禁用</option></select></div></div>'+
+                '</form>',
+                btn:['保存','取消'], yes:function(idx){
+                    var payload = {
+                        name:$('#f_name').val(), icon:$('#f_icon').val(), route:$('#f_route').val(),
+                        parent_id:parseInt($('#f_parent_id').val()), sort_order:parseInt($('#f_sort').val())||0,
+                        status:parseInt($('#f_status').val())
+                    };
+                    if(!payload.name) return layer.msg('请输入名称');
+                    $.ajax({url:'/admin/api/functions',type:'POST',contentType:'application/json',
+                        data:JSON.stringify(payload),
+                        success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('创建成功');}else layer.msg(r.msg);}});
+            }});
+        }
+    });
+});
+</script>
+{% end %}

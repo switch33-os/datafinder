@@ -26,6 +26,35 @@ class LoginHandler(BaseHandler):
         self.set_secure_cookie("username", username)
         self.redirect("/index")
 
+class RegisterHandler(BaseHandler):
+    def get(self):
+        self.render("register.html", title="用户注册", error=None)
+
+    def post(self):
+        username = self.get_body_argument("username", "")
+        password = self.get_body_argument("password", "")
+        password_confirm = self.get_body_argument("password_confirm", "")
+
+        if not username or not password:
+            self.set_status(400)
+            return self.render("register.html", title="用户注册", error="请填写用户名和密码")
+
+        if password != password_confirm:
+            self.set_status(400)
+            return self.render("register.html", title="用户注册", error="两次密码不一致")
+
+        if UserRepository.get_user_by_username(username):
+            self.set_status(400)
+            return self.render("register.html", title="用户注册", error="用户名已存在")
+
+        if UserRepository.create_user(username, password):
+            self.set_secure_cookie("username", username)
+            self.redirect("/index")
+        else:
+            self.set_status(500)
+            return self.render("register.html", title="用户注册", error="注册失败，请稍后重试")
+
+
 class LogoutHandler(BaseHandler):
     def post(self):
         # 清除登录 Cookie

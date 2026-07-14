@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block body %}
+<style>
+.watch-container { display:flex; flex-direction:column; height:calc(100vh - 150px); gap:14px; }
+.watch-row-top { display:flex; gap:16px; min-height:0; }
+.zone-a { flex:1; display:flex; align-items:center; justify-content:center; min-width:0; }
+.zone-b { width:380px; flex-shrink:0; }
+.zone-c { flex:1; min-height:0; overflow-y:auto; }
+.layui-card { margin-bottom:0; box-shadow:0 2px 12px rgba(0,0,0,.06); border-radius:10px; }
+.layui-card-header { border-radius:10px 10px 0 0; font-weight:600; }
+
+/* A区 - 居中搜索 */
+.search-box { display:flex; align-items:center; gap:12px; width:100%; max-width:700px; }
+.search-box input { flex:1; height:48px; font-size:16px; border-radius:8px; border:1px solid #e0e0e0; padding:0 16px; transition:all .3s; }
+.search-box input:focus { border-color:#667eea; box-shadow:0 0 0 3px rgba(102,126,234,.15); outline:none; }
+.search-box button { height:48px; padding:0 32px; font-size:15px; border:none; border-radius:8px; background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; cursor:pointer; font-weight:500; transition:all .3s; white-space:nowrap; }
+.search-box button:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(102,126,234,.4); }
+
+/* B区 - 规则库 */
+.source-list { padding:0; }
+.source-card { margin:8px 12px; padding:12px 14px; background:#f8f9fc; border-radius:8px; border:1px solid #eef0f5; transition:all .25s; }
+.source-card:hover { border-color:#667eea; background:#f0f2ff; }
+.source-card .sc-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.source-card .sc-name { font-size:14px; font-weight:600; color:#333; }
+.source-card .sc-info { font-size:11px; color:#999; line-height:1.6; }
+.source-card .sc-params { display:flex; gap:8px; margin-top:8px; font-size:11px; color:#888; flex-wrap:wrap; }
+.source-card .sc-params span { background:#e8ecf4; padding:2px 8px; border-radius:4px; white-space:nowrap; }
+.source-card.active { border-color:#667eea; background:#f0f2ff; box-shadow:0 2px 8px rgba(102,126,234,.15); }
+.source-card .sc-pager { display:flex; align-items:center; gap:4px; margin-top:6px; }
+.source-card .sc-pager input { width:50px; height:24px; border:1px solid #ddd; border-radius:4px; text-align:center; font-size:12px; }
+
+/* C区 - 结果橱窗 */
+.result-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+.result-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.result-card { background:#fff; border-radius:10px; padding:18px; border:1px solid #eef0f5; transition:all .25s; cursor:pointer; position:relative; }
+.result-card:hover { box-shadow:0 6px 24px rgba(0,0,0,.08); border-color:#667eea; transform:translateY(-2px); }
+.result-card.selected { border-color:#1ab394; background:#f0faf7; }
+.result-card .card-check { position:absolute; top:10px; right:10px; width:20px; height:20px; border:2px solid #ddd; border-radius:4px; cursor:pointer; z-index:2; transition:all .2s; }
+.result-card.selected .card-check { background:#1ab394; border-color:#1ab394; }
+.result-card.selected .card-check::after { content:'✓'; color:#fff; font-size:12px; position:absolute; top:-1px; left:3px; }
+.result-card .card-title { font-size:15px; font-weight:600; color:#333; line-height:1.5; margin-bottom:8px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding-right:28px; }
+.result-card .card-summary { font-size:13px; color:#666; line-height:1.6; margin-bottom:10px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.result-card .card-meta { font-size:12px; color:#999; display:flex; justify-content:space-between; align-items:center; }
+.result-card .card-source-tag { font-size:11px; padding:3px 9px; border-radius:12px; background:#f0f2f5; color:#888; }
+
+/* 分页 */
+.pager-bar { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:20px; }
+.pager-btn { padding:8px 16px; border:1px solid #e0e0e0; border-radius:6px; cursor:pointer; color:#555; font-size:13px; transition:all .2s; background:#fff; }
+.pager-btn:hover { border-color:#667eea; color:#667eea; }
+.pager-btn.active { background:#667eea; color:#fff; border-color:#667eea; }
+.pager-btn:disabled { color:#ccc; cursor:not-allowed; opacity:.6; }
+.pager-info { font-size:13px; color:#888; margin:0 10px; }
+.empty-state { text-align:center; padding:80px 0; color:#bbb; }
+.empty-state i { font-size:72px; display:block; margin-bottom:18px; opacity:.5; }
+</style>
+
+<div class="watch-container">
+    <!-- 上排 -->
+    <div class="watch-row-top">
+        <!-- A区：居中搜索 -->
+        <div class="zone-a">
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="输入关键词，Enter 或点击采集" autofocus>
+                <button id="searchBtn"><i class="layui-icon layui-icon-search"></i> 开始采集</button>
+            </div>
+        </div>
+        <!-- B区：规则库 -->
+        <div class="zone-b">
+            <div class="layui-card" style="height:100%;">
+                <div class="layui-card-header">
+                    <i class="layui-icon layui-icon-list"></i> 瞭望源规则库
+                    <span style="float:right;font-weight:normal;"><a href="/admin/watch_sources" style="color:#667eea;font-size:12px;">管理 →</a></span>
+                </div>
+                <div class="layui-card-body source-list" id="sourceList" style="max-height:380px;overflow-y:auto;">
+                    <div style="text-align:center;padding:40px;color:#bbb;">加载中…</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- C区：结果 -->
+    <div class="zone-c">
+        <div class="layui-card" style="flex:1;display:flex;flex-direction:column;">
+            <div class="layui-card-header">
+                <i class="layui-icon layui-icon-read"></i> 采集结果
+                <span id="resultCount" style="color:#999;font-weight:normal;margin-left:8px;"></span>
+                <span style="float:right;">
+                    <button class="layui-btn layui-btn-xs layui-btn-normal" id="selectAllBtn" style="display:none;">全选</button>
+                    <button class="layui-btn layui-btn-xs" id="saveWarehouseBtn" style="display:none;margin-left:6px;">
+                        <i class="layui-icon layui-icon-save"></i> 保存到数据仓库
+                    </button>
+                </span>
+            </div>
+            <div class="layui-card-body" id="resultArea" style="flex:1;overflow-y:auto;">
+                <div class="empty-state"><i class="layui-icon layui-icon-note"></i><p>输入关键词后点击采集按钮</p></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['layer','form'], function(){
+    var layer = layui.layer, form = layui.form, $ = layui.$;
+    var currentPage = 0, currentKeyword = '', pageSize = 12;
+    var checkedSources = [], allResults = [], selectedItems = {};
+
+    function loadSources(){
+        $.get('/admin/api/watch_sources?page_size=999', function(res){
+            var rows = res.data.rows || [];
+            var html = '';
+            layui.each(rows, function(i, s){
+                var active = checkedSources.indexOf(s.id) >= 0 ? ' active' : '';
+                var headers = {}; try{headers=JSON.parse(s.headers||'{}');}catch(e){}
+                html += '<div class="source-card'+active+'" data-sid="'+s.id+'" onclick="toggleSource('+s.id+',this)">';
+                html += '<div class="sc-header"><span class="sc-name">'+(s.status!=1?'<s>':'')+s.name+(s.status!=1?'</s>':'')+'</span>';
+                html += '<span style="font-size:10px;color:'+(s.status==1?'#1ab394':'#ccc')+';">'+(s.status==1?'● 可用':'○ 禁用')+'</span></div>';
+                html += '<div class="sc-info">'+s.description+'</div>';
+                html += '<div class="sc-params"><span>方法: '+s.method+'</span><span>模板: {keyword}/{pn}</span></div>';
+                html += '<div class="sc-pager"><span style="font-size:11px;color:#999;">分页步长:</span><input type="number" value="0" min="0" step="10" data-sid="'+s.id+'" class="pn-input" onclick="event.stopPropagation()" onchange="event.stopPropagation()"></div>';
+                html += '</div>';
+            });
+            if(rows.length===0) html='<div style="text-align:center;padding:40px;color:#bbb;">暂无可用的瞭望源</div>';
+            $('#sourceList').html(html);
+            $('.pn-input').on('click change', function(e){ e.stopPropagation(); });
+        });
+    }
+
+    window.toggleSource = function(sid, el){
+        var idx = checkedSources.indexOf(sid);
+        if(idx >= 0){ checkedSources.splice(idx,1); $(el).removeClass('active'); }
+        else { checkedSources.push(sid); $(el).addClass('active'); }
+    };
+
+    function getSourcePn(sid){
+        var val = parseInt($('.pn-input[data-sid="'+sid+'"]').val()) || 0;
+        return Math.floor(val / 10) * 10; // ensure step of 10
+    }
+
+    function renderResults(items, total){
+        var area = $('#resultArea');
+        if(!items || items.length === 0){
+            area.html('<div class="empty-state"><i class="layui-icon layui-icon-note"></i><p>无结果</p></div>');
+            $('#resultCount').text(''); $('#selectAllBtn,#saveWarehouseBtn').hide();
+            return;
+        }
+        allResults = items;
+        $('#resultCount').text('(共 '+total+' 条, 当前页 '+items.length+' 条)');
+        $('#selectAllBtn,#saveWarehouseBtn').show();
+        selectedItems = {};
+        var html = '<div class="result-toolbar"></div><div class="result-grid">';
+        layui.each(items, function(i, item){
+            var uid = item.url || ('item_'+i);
+            html += '<div class="result-card" data-uid="'+uid+'" onclick="toggleCard(this,\''+uid+'\')">';
+            html += '<div class="card-check"></div>';
+            html += '<div class="card-title">'+item.title+'</div>';
+            html += '<div class="card-summary">'+(item.summary||'')+'</div>';
+            html += '<div class="card-meta"><span class="card-source-tag">'+(item.source_name||'')+'</span><span>'+(item.time||'')+'</span></div>';
+            html += '</div>';
+        });
+        html += '</div>';
+        var maxPage = Math.ceil(total / pageSize);
+        html += '<div class="pager-bar">';
+        html += '<button class="pager-btn" '+(currentPage<=0?'disabled':'')+' onclick="changePage('+(currentPage-1)+')">← 上一页</button>';
+        html += '<span class="pager-info">第 '+(currentPage+1)+' 页 / 共 '+maxPage+' 页</span>';
+        html += '<button class="pager-btn" '+(currentPage>=maxPage-1?'disabled':'')+' onclick="changePage('+(currentPage+1)+')">下一页 →</button>';
+        html += '</div>';
+        area.html(html);
+    }
+
+    window.toggleCard = function(el, uid){
+        $(el).toggleClass('selected');
+        if($(el).hasClass('selected')){
+            var idx = $(el).closest('.result-grid').find('.result-card').index(el);
+            selectedItems[uid] = allResults[idx];
+        } else {
+            delete selectedItems[uid];
+        }
+    };
+
+    window.changePage = function(p){ currentPage = p; doSearch(); };
+
+    $('#selectAllBtn').click(function(){
+        var allSelected = Object.keys(selectedItems).length === allResults.length;
+        $('.result-card').each(function(i){
+            var uid = $(this).data('uid');
+            if(allSelected){ delete selectedItems[uid]; $(this).removeClass('selected'); }
+            else { selectedItems[uid] = allResults[i]; $(this).addClass('selected'); }
+        });
+        $(this).text(allSelected ? '全选' : '取消全选');
+    });
+
+    $('#saveWarehouseBtn').click(function(){
+        var items = Object.values(selectedItems);
+        if(items.length === 0) return layer.msg('请先选择数据');
+        var idx = layer.load();
+        $.ajax({url:'/admin/api/warehouse/save',type:'POST',contentType:'application/json',
+            data:JSON.stringify({items:items}),
+            success:function(r){
+                layer.close(idx);
+                if(r.code===0){ layer.msg('保存成功 ('+r.data.saved+' 条)'); selectedItems={}; $('.result-card').removeClass('selected'); }
+                else layer.msg(r.msg);
+        }});
+    });
+
+    function doSearch(){
+        var keyword = $('#searchInput').val().trim();
+        if(!keyword) return layer.msg('请输入搜索关键词');
+        if(checkedSources.length === 0) return layer.msg('请先在B区点击选择瞭望源');
+        currentKeyword = keyword;
+        // Collect per-source pn values
+        var sourcePns = {};
+        $('.pn-input').each(function(){ sourcePns[$(this).data('sid')] = parseInt($(this).val())||0; });
+        var idx = layer.load();
+        $.ajax({url:'/admin/api/watch/search',type:'POST',contentType:'application/json',
+            data:JSON.stringify({keyword:keyword, source_ids:checkedSources, page:currentPage, source_pns:sourcePns}),
+            success:function(r){
+                layer.close(idx);
+                if(r.code===0){ renderResults(r.data.items, r.data.total); }
+                else layer.msg(r.msg);
+            }, error:function(){ layer.close(idx); layer.msg('请求失败'); }
+        });
+    }
+
+    $('#searchBtn').click(function(){ currentPage = 0; doSearch(); });
+    $('#searchInput').keydown(function(e){ if(e.keyCode === 13){ currentPage = 0; doSearch(); } });
+
+    loadSources();
+});
+</script>
+{% end %}

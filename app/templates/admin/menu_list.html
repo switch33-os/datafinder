@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card"><div class="layui-card-body">
+    <button class="layui-btn" id="syncBtn"><i class="layui-icon layui-icon-refresh"></i> 从功能表同步菜单</button>
+    <span style="margin-left:10px;color:#999;">提示：修改排序后点击保存排序按钮</span>
+</div></div>
+<div class="layui-row layui-col-space20">
+    <div class="layui-col-md6">
+        <div class="layui-card"><div class="layui-card-header"><b>菜单预览（左侧菜单效果）</b></div>
+            <div class="layui-card-body" id="menuPreview" style="min-height:400px;"><div style="text-align:center;color:#999;padding:50px;">加载中…</div></div>
+        </div>
+    </div>
+    <div class="layui-col-md6">
+        <div class="layui-card"><div class="layui-card-header"><b>菜单项管理</b></div>
+            <div class="layui-card-body" style="padding:0;">
+                <table id="menuTable" lay-filter="menuTable"></table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['table','layer','element'], function(){
+    var table = layui.table, layer = layui.layer, $ = layui.$;
+
+    function loadMenu(){
+        table.reload('menuTableId');
+        $.get('/admin/api/menus', function(res){
+            var tree = res.data.tree || [];
+            function buildHtml(nodes){
+                var h = '<ul class="layui-nav layui-nav-tree" lay-filter="preview" style="border-radius:8px;">';
+                layui.each(nodes, function(i, m){
+                    if(m.visible != 1) return;
+                    var icon = m.icon ? '<i class="layui-icon '+m.icon+'"></i> ' : '';
+                    if(m.children && m.children.length > 0){
+                        h += '<li class="layui-nav-item layui-nav-itemed"><a href="javascript:;">'+icon+m.name+'</a>';
+                        h += '<dl class="layui-nav-child">';
+                        layui.each(m.children, function(j, sub){
+                            var sIcon = sub.icon ? '<i class="layui-icon '+sub.icon+'"></i> ' : '';
+                            h += '<dd><a href="'+(sub.route||'javascript:;')+'">'+sIcon+sub.name+'</a></dd>';
+                        });
+                        h += '</dl></li>';
+                    } else {
+                        h += '<li class="layui-nav-item"><a href="'+(m.route||'javascript:;')+'">'+icon+m.name+'</a></li>';
+                    }
+                });
+                h += '</ul>';
+                return h;
+            }
+            $('#menuPreview').html(buildHtml(tree));
+            layui.element.render('nav');
+        });
+    }
+
+    table.render({
+        elem:'#menuTable', id:'menuTableId', url:'/admin/api/menus', page:false,
+        cols:[[
+            {field:'id',title:'ID',width:50},{field:'name',title:'名称',width:120},
+            {field:'func_name',title:'对应功能',width:120},
+            {field:'route',title:'路由',width:130},
+            {field:'visible',title:'可见',width:60, templet:function(d){
+                return d.visible == 1 ? '<span class="layui-badge layui-bg-green">显示</span>' : '<span class="layui-badge">隐藏</span>';
+            }},
+            {field:'sort_order',title:'排序/操作',width:180, templet:function(d){
+                var h = '<input type="number" value="'+d.sort_order+'" style="width:50px;height:28px;" data-id="'+d.id+'" class="sortInput"> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="saveSort">保存排序</a> ';
+                h += '<a class="layui-btn layui-btn-xs" lay-event="toggleVis">'+(d.visible==1?'隐藏':'显示')+'</a>';
+                return h;
+            }}
+        ]],
+        parseData:function(res){return{code:res.code,data:res.data.tree};},
+        done:function(){ loadMenu(); }
+    });
+
+    $('#syncBtn').click(function(){
+        var idx = layer.load();
+        $.ajax({url:'/admin/api/menus',type:'POST',success:function(r){
+            layer.close(idx); if(r.code===0){ loadMenu(); layer.msg('菜单同步成功'); } else layer.msg(r.msg);
+        }});
+    });
+
+    $(document).on('click', 'a[lay-event="saveSort"]', function(){
+        var tr = $(this).closest('tr');
+        var sortInput = tr.find('.sortInput');
+        $.ajax({url:'/admin/api/menus/'+sortInput.data('id'),type:'PUT',contentType:'application/json',
+            data:JSON.stringify({sort_order:parseInt(sortInput.val())||0}),
+            success:function(r){ if(r.code===0){ loadMenu(); layer.msg('排序已保存'); } }});
+    });
+
+    $(document).on('click', 'a[lay-event="toggleVis"]', function(){
+        var tr = $(this).closest('tr');
+        var menuId = tr.find('.sortInput').data('id');
+        var newVis = $(this).text().trim() === '隐藏' ? 0 : 1;
+        $.ajax({url:'/admin/api/menus/'+menuId,type:'PATCH',contentType:'application/json',
+            data:JSON.stringify({visible:newVis}),
+            success:function(r){ if(r.code===0){ loadMenu(); layer.msg('操作成功'); } }});
+    });
+});
+</script>
+{% end %}

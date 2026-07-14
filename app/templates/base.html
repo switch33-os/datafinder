@@ -1,15 +1,37 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ title }}</title>
-    <link rel="stylesheet" type="text/css" href="{{ static_url('css/base.css') }}">
-    <script src="{{ static_url('js/base.js') }}"></script>
+    <link rel="stylesheet" href="{{ static_url('dist/bootstrap-5.3.8-dist/css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ static_url('css/user.css') }}">
 </head>
 <body>
-    <div class="container">
-        {% block body %}{% end %}
-    </div>
+    {% block body %}{% end %}
+
+    <script src="{{ static_url('dist/bootstrap-5.3.8-dist/js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+    // ════════════════════════════════════════════
+    // 全局 AJAX XSRF 令牌
+    // ════════════════════════════════════════════
+    function getCookie(name) {
+        var r = document.cookie.match(new RegExp('\\b' + name + '=([^;]*)\\b'));
+        return r ? r[1] : undefined;
+    }
+    // 拦截 fetch 自动加 XSRF header（用于 SSE 等流式请求）
+    var origFetch = window.fetch;
+    window.fetch = function(url, opts) {
+        opts = opts || {};
+        opts.headers = opts.headers || {};
+        var token = getCookie('_xsrf');
+        var methods = ['POST','PUT','DELETE','PATCH'];
+        if (token && opts.method && methods.indexOf(opts.method.toUpperCase()) >= 0) {
+            opts.headers['X-Xsrftoken'] = token;
+        }
+        return origFetch.call(window, url, opts);
+    };
+    </script>
+    <script src="{{ static_url('js/user.js') }}"></script>
 </body>
 </html>

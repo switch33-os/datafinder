@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-row layui-col-space20">
+    <div class="layui-col-md4">
+        <div class="layui-card"><div class="layui-card-header">舆情总量</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#667eea;font-weight:700;">125,680</div></div>
+    </div>
+    <div class="layui-col-md4">
+        <div class="layui-card"><div class="layui-card-header">正面舆情</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#1ab394;font-weight:700;">68%</div></div>
+    </div>
+    <div class="layui-col-md4">
+        <div class="layui-card"><div class="layui-card-header">预警数量</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#ed5565;font-weight:700;">23</div></div>
+    </div>
+</div>
+<div class="layui-row layui-col-space20" style="margin-top: 20px;">
+    <div class="layui-col-md6">
+        <div class="layui-card"><div class="layui-card-header">舆情趋势</div><div class="layui-card-body" style="height:300px;background:#f8f9fa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#999;">图表区域 — 待接入 ECharts</div></div>
+    </div>
+    <div class="layui-col-md6">
+        <div class="layui-card"><div class="layui-card-header">热点词云</div><div class="layui-card-body" style="height:300px;background:#f8f9fa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#999;">词云区域 — 待接入 WordCloud</div></div>
+    </div>
+</div>
+<div class="layui-card" style="margin-top: 20px;">
+    <div class="layui-card-header">最新舆情</div>
+    <div class="layui-card-body">
+        <table class="layui-table" lay-skin="line">
+            <thead><tr><th>时间</th><th>来源</th><th>标题</th><th>情感</th><th>热度</th></tr></thead>
+            <tbody>
+                <tr><td>14:30</td><td>微博</td><td>政务数字化改革成效显著</td><td><span class="layui-badge layui-bg-green">正面</span></td><td>9,856</td></tr>
+                <tr><td>13:15</td><td>新闻</td><td>市民服务中心新举措</td><td><span class="layui-badge layui-bg-green">正面</span></td><td>7,230</td></tr>
+                <tr><td>11:00</td><td>论坛</td><td>关于停车管理的建议</td><td><span class="layui-badge">中性</span></td><td>3,521</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% end %}

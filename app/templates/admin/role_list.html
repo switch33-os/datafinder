@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card"><div class="layui-card-body">
+    <div class="layui-row"><div class="layui-col-md6">
+        <input type="text" id="searchKeyword" placeholder="搜索角色名" class="layui-input" style="width:220px;display:inline-block;">
+        <button class="layui-btn layui-btn-normal" id="searchBtn"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+    </div><div class="layui-col-md6" style="text-align:right;">
+        <button class="layui-btn" id="addBtn"><i class="layui-icon layui-icon-add-1"></i> 新增角色</button>
+    </div></div>
+</div></div>
+<div class="layui-card"><div class="layui-card-body" style="padding:0;">
+    <table id="roleTable" lay-filter="roleTable"></table>
+</div></div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['table','form','layer','tree'], function(){
+    var table = layui.table, form = layui.form, layer = layui.layer, tree = layui.tree, $ = layui.$;
+
+    var tableIns = table.render({
+        elem:'#roleTable', url:'/admin/api/roles', page:true, limit:20, limits:[20],
+        cols:[[
+            {field:'id',title:'ID',width:60},{field:'name',title:'角色名',width:150},
+            {field:'description',title:'描述',width:250},
+            {field:'is_system',title:'类型',width:80, templet:function(d){
+                return d.is_system == 1 ? '<span class="layui-badge layui-bg-orange">系统</span>' : '<span class="layui-badge layui-bg-green">自定义</span>';
+            }},
+            {field:'create_at',title:'创建时间',width:180},
+            {fixed:'right',title:'操作',width:220, templet:function(d){
+                var h = '<a class="layui-btn layui-btn-xs" lay-event="func">分配功能</a> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="edit">修改</a> ';
+                if(d.is_system != 1) h += '<a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>';
+                return h;
+            }}
+        ]],
+        parseData:function(res){return{code:res.code,count:res.data.total,data:res.data.rows};}
+    });
+
+    $('#searchBtn').click(function(){ tableIns.reload({where:{keyword:$('#searchKeyword').val()},page:{curr:1}}); });
+
+    $('#addBtn').click(function(){
+        layer.open({type:1,title:'新增角色',area:'450px',
+            content:'<div style="padding:20px;"><div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input type="text" id="rname" class="layui-input"></div></div><div class="layui-form-item"><label class="layui-form-label">描述</label><div class="layui-input-block"><input type="text" id="rdesc" class="layui-input"></div></div></div>',
+            btn:['保存','取消'], yes:function(idx){
+                var data = {name:$('#rname').val(), description:$('#rdesc').val()};
+                if(!data.name) return layer.msg('请输入角色名');
+                $.ajax({url:'/admin/api/roles',type:'POST',contentType:'application/json',data:JSON.stringify(data),
+                    success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('创建成功');}else layer.msg(r.msg);}});
+        }});
+    });
+
+    table.on('tool(roleTable)', function(obj){
+        var d = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定删除该角色？',function(idx){
+                $.ajax({url:'/admin/api/roles/'+d.id,type:'DELETE',success:function(r){
+                    layer.close(idx); if(r.code===0){tableIns.reload();layer.msg('删除成功');}else layer.msg(r.msg);
+                }});
+            });
+        } else if(obj.event === 'edit'){
+            layer.open({type:1,title:'修改角色',area:'450px',
+                content:'<div style="padding:20px;"><div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input type="text" id="rname" value="'+d.name+'" class="layui-input"></div></div><div class="layui-form-item"><label class="layui-form-label">描述</label><div class="layui-input-block"><input type="text" id="rdesc" value="'+(d.description||'')+'" class="layui-input"></div></div></div>',
+                btn:['保存','取消'], yes:function(idx){
+                    var data = {name:$('#rname').val(), description:$('#rdesc').val()};
+                    $.ajax({url:'/admin/api/roles/'+d.id,type:'PUT',contentType:'application/json',data:JSON.stringify(data),
+                        success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('更新成功');}else layer.msg(r.msg);}});
+            }});
+        } else if(obj.event === 'func'){
+            $.get('/admin/api/functions', function(fres){
+                var funcTree = fres.data.tree;
+                $.get('/admin/api/roles/'+d.id+'/functions', function(rres){
+                    var checkedIds = rres.data.function_ids || [];
+                    function toTreeNodes(list){
+                        var nodes = [];
+                        layui.each(list, function(i, f){
+                            var node = {id:f.id, title:f.name, spread:true, checked: checkedIds.indexOf(f.id)>=0};
+                            if(f.children && f.children.length>0) node.children = toTreeNodes(f.children);
+                            nodes.push(node);
+                        });
+                        return nodes;
+                    }
+                    layer.open({type:1,title:'分配功能 - '+d.name,area:'500px',
+                        content:'<div style="padding:20px;"><div id="funcTree"></div></div>',
+                        btn:['保存','取消'],
+                        success:function(layero){
+                            tree.render({elem:'#funcTree',data:toTreeNodes(funcTree),showCheckbox:true,id:'funcTreeId'});
+                        },
+                        yes:function(idx){
+                            var checkedData = tree.getChecked('funcTreeId');
+                            var ids = [];
+                            function collect(nodes){layui.each(nodes,function(i,n){ids.push(n.id);if(n.children)collect(n.children);});}
+                            collect(checkedData);
+                            $.ajax({url:'/admin/api/roles/'+d.id+'/functions',type:'PUT',contentType:'application/json',
+                                data:JSON.stringify({function_ids:ids}),
+                                success:function(r){if(r.code===0){layer.close(idx);layer.msg('权限分配成功');}else layer.msg(r.msg);}});
+                    }});
+                });
+            });
+        }
+    });
+});
+</script>
+{% end %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-row layui-col-space20">
+    <div class="layui-col-md3">
+        <div class="layui-card"><div class="layui-card-header">今日访问</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#667eea;font-weight:700;">8,562</div></div>
+    </div>
+    <div class="layui-col-md3">
+        <div class="layui-card"><div class="layui-card-header">活跃用户</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#1ab394;font-weight:700;">1,258</div></div>
+    </div>
+    <div class="layui-col-md3">
+        <div class="layui-card"><div class="layui-card-header">数据总量</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#f8ac59;font-weight:700;">156GB</div></div>
+    </div>
+    <div class="layui-col-md3">
+        <div class="layui-card"><div class="layui-card-header">AI调用</div><div class="layui-card-body" style="text-align:center;font-size:36px;color:#ed5565;font-weight:700;">32,158</div></div>
+    </div>
+</div>
+<div class="layui-row layui-col-space20" style="margin-top: 20px;">
+    <div class="layui-col-md8">
+        <div class="layui-card"><div class="layui-card-header">数据趋势</div><div class="layui-card-body" style="height:350px;background:#f8f9fa;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#999;">图表区域 — 待接入可视化组件（ECharts / D3.js）</div></div>
+    </div>
+    <div class="layui-col-md4">
+        <div class="layui-card"><div class="layui-card-header">实时消息</div><div class="layui-card-body" style="max-height:350px;overflow-y:auto;">
+            <ul class="layui-timeline">
+                <li class="layui-timeline-item"><i class="layui-icon layui-timeline-axis layui-icon-circle"></i><div class="layui-timeline-content"><p>数据采集任务完成</p><small>2分钟前</small></div></li>
+                <li class="layui-timeline-item"><i class="layui-icon layui-timeline-axis layui-icon-circle"></i><div class="layui-timeline-content"><p>AI模型响应正常</p><small>5分钟前</small></div></li>
+                <li class="layui-timeline-item"><i class="layui-icon layui-timeline-axis layui-icon-circle"></i><div class="layui-timeline-content"><p>新增注册用户 25 人</p><small>10分钟前</small></div></li>
+            </ul>
+        </div></div>
+    </div>
+</div>
+{% end %}

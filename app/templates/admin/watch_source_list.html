@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card"><div class="layui-card-body"><div class="layui-row">
+    <div class="layui-col-md6">
+        <input type="text" id="searchKeyword" placeholder="搜索瞭望源" class="layui-input" style="width:220px;display:inline-block;">
+        <button class="layui-btn layui-btn-normal" id="searchBtn"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+    </div>
+    <div class="layui-col-md6" style="text-align:right;">
+        <button class="layui-btn" id="addBtn"><i class="layui-icon layui-icon-add-1"></i> 新增瞭望源</button>
+    </div>
+</div></div></div>
+<div class="layui-card"><div class="layui-card-body" style="padding:0;">
+    <table id="table" lay-filter="table"></table>
+</div></div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['table','form','layer'], function(){
+    var table = layui.table, form = layui.form, layer = layui.layer, $ = layui.$;
+    var tableIns = table.render({
+        elem:'#table', url:'/admin/api/watch_sources', page:true, limit:20, limits:[20],
+        cols:[[
+            {field:'id',title:'ID',width:60},{field:'name',title:'名称',width:130},
+            {field:'url_template',title:'URL模板',width:300},
+            {field:'method',title:'方法',width:70},
+            {field:'status',title:'状态',width:70, templet:function(d){
+                return d.status == 1 ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge">禁用</span>';
+            }},
+            {field:'create_at',title:'创建时间',width:160},
+            {fixed:'right',title:'操作',width:180, templet:function(d){
+                return '<a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="test">测试</a> <a class="layui-btn layui-btn-xs" lay-event="edit">修改</a> <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>';
+            }}
+        ]],
+        parseData:function(res){return{code:res.code,count:res.data.total,data:res.data.rows};}
+    });
+    $('#searchBtn').click(function(){ tableIns.reload({where:{keyword:$('#searchKeyword').val()},page:{curr:1}}); });
+    function openForm(title, data, cb){
+        var isEdit = !!data;
+        var content = '<form class="layui-form" style="padding:20px;">'+
+            '<div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input type="text" name="name" value="'+(isEdit?data.name:'')+'" lay-verify="required" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">URL模板</label><div class="layui-input-block"><textarea name="url_template" class="layui-textarea" rows="3">'+(isEdit?data.url_template:'')+'</textarea></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">方法</label><div class="layui-input-block"><select name="method"><option value="GET" '+((isEdit&&data.method=='GET')?'selected':'')+'>GET</option><option value="POST" '+((isEdit&&data.method=='POST')?'selected':'')+'>POST</option></select></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">Headers</label><div class="layui-input-block"><textarea name="headers" class="layui-textarea" rows="5" placeholder="JSON格式">'+(isEdit?data.headers:'{}')+'</textarea></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">描述</label><div class="layui-input-block"><input type="text" name="description" value="'+(isEdit?(data.description||''):'')+'" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">状态</label><div class="layui-input-block"><select name="status"><option value="1" '+((!isEdit||data.status==1)?'selected':'')+'>启用</option><option value="0" '+((isEdit&&data.status==0)?'selected':'')+'>禁用</option></select></div></div>'+
+            '</form>';
+        layer.open({type:1,title:title,area:'650px',content:content,btn:['保存','取消'],
+            success:function(layero){form.render('select');},
+            yes:function(idx, layero){
+                var payload = {};
+                $(layero).find('input,textarea,select').each(function(){ payload[this.name] = this.value; });
+                if(!payload.name) return layer.msg('请输入名称');
+                if(cb) cb(payload, idx);
+        }});
+    }
+    $('#addBtn').click(function(){
+        openForm('新增瞭望源', null, function(payload, idx){
+            $.ajax({url:'/admin/api/watch_sources',type:'POST',contentType:'application/json',data:JSON.stringify(payload),
+                success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('创建成功');}else layer.msg(r.msg);}});
+        });
+    });
+    table.on('tool(table)', function(obj){
+        var d = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定删除？',function(idx){
+                $.ajax({url:'/admin/api/watch_sources/'+d.id,type:'DELETE',success:function(r){
+                    layer.close(idx); if(r.code===0){tableIns.reload();layer.msg('删除成功');}else layer.msg(r.msg);
+                }});
+            });
+        } else if(obj.event === 'edit'){
+            openForm('修改瞭望源', d, function(payload, idx){
+                $.ajax({url:'/admin/api/watch_sources/'+d.id,type:'PUT',contentType:'application/json',data:JSON.stringify(payload),
+                    success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('更新成功');}else layer.msg(r.msg);}});
+            });
+        } else if(obj.event === 'test'){
+            layer.prompt({title:'输入测试关键词',value:'四川'}, function(keyword, promptIdx){
+                layer.close(promptIdx);
+                var loadIdx = layer.load();
+                $.ajax({url:'/admin/api/watch/test',type:'POST',contentType:'application/json',
+                    data:JSON.stringify({source_id:d.id,keyword:keyword}),
+                    success:function(r){
+                        layer.close(loadIdx);
+                        if(r.code===0){
+                            var items = r.data.items||[];
+                            var html = '<div style="padding:10px;">测试关键词: <b>'+keyword+'</b>，返回 '+r.data.count+' 条<br><br>';
+                            layui.each(items, function(i,item){
+                                html += '<div style="margin-bottom:8px;padding:8px;background:#f5f5f5;border-radius:4px;">'+
+                                    '<a href="'+item.url+'" target="_blank" style="color:#333;font-weight:bold;">'+(i+1)+'. '+item.title+'</a>'+
+                                    '<br><small style="color:#999;">'+item.summary+'</small></div>';
+                            });
+                            html += '</div>';
+                            layer.open({type:1,title:'测试结果',area:'700px',content:html});
+                        } else layer.msg(r.msg);
+                }});
+            });
+        }
+    });
+});
+</script>
+{% end %}

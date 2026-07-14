@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card">
+    <div class="layui-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <span>数据管理</span>
+        <button class="layui-btn layui-btn-sm layui-btn-normal">
+            <i class="layui-icon layui-icon-add-1"></i> 导入数据
+        </button>
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-table" lay-skin="line">
+            <thead>
+                <tr><th>ID</th><th>数据集名称</th><th>类型</th><th>记录数</th><th>更新时间</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td>政务公开数据</td><td>表格</td><td>12,580</td><td>2024-06-15</td><td><span class="layui-badge layui-bg-green">正常</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">查看</a></td></tr>
+                <tr><td>2</td><td>政策文件库</td><td>文档</td><td>3,256</td><td>2024-06-14</td><td><span class="layui-badge layui-bg-green">正常</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">查看</a></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% end %}

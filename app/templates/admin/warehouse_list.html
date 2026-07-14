@@ -1,0 +1,468 @@
+{% extends "base.html" %}
+
+{% block body %}
+<style>
+/* 深度采集面板 */
+.deep-panel-overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:9998; display:none; }
+.deep-panel { position:fixed; right:0; top:0; width:520px; height:100vh; background:#fff; z-index:9999;
+  display:none; flex-direction:column; box-shadow:-8px 0 40px rgba(0,0,0,.15);
+  animation:slideIn .3s ease; }
+@keyframes slideIn { from{transform:translateX(100%)} to{transform:translateX(0)} }
+.dp-header { background:linear-gradient(135deg,#1e3c72,#2a5298); color:#fff; padding:16px 20px;
+  display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+.dp-header h4 { margin:0; font-size:15px; font-weight:600; }
+.dp-close { cursor:pointer; font-size:20px; opacity:.8; }
+.dp-close:hover { opacity:1; }
+.dp-body { flex:1; overflow-y:auto; padding:0; }
+/* 状态区 */
+.dp-status { padding:18px 20px; background:#f8f9fc; border-bottom:1px solid #eef0f5; }
+.dp-status-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.dp-badge { padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; }
+.dp-badge.pending { background:#fff3cd; color:#856404; }
+.dp-badge.running { background:#cce5ff; color:#004085; }
+.dp-badge.completed { background:#d4edda; color:#155724; }
+.dp-badge.failed { background:#f8d7da; color:#721c24; }
+.dp-progress { height:6px; background:#e0e0e0; border-radius:3px; overflow:hidden; margin:8px 0; }
+.dp-progress-bar { height:100%; background:linear-gradient(90deg,#667eea,#764ba2); border-radius:3px;
+  transition:width .5s ease; width:0%; }
+.dp-progress-text { font-size:12px; color:#999; }
+/* 信息网格 */
+.dp-info { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:16px 20px;
+  border-bottom:1px solid #eef0f5; font-size:13px; }
+.dp-info-item label { color:#999; display:block; margin-bottom:2px; }
+.dp-info-item span { color:#333; font-weight:500; }
+/* 步骤列表 */
+.dp-steps { padding:16px 20px; border-bottom:1px solid #eef0f5; }
+.dp-steps-title { font-size:13px; font-weight:600; color:#333; margin-bottom:10px; }
+.dp-step { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #f5f5f5; }
+.dp-step:last-child { border-bottom:none; }
+.dp-step-icon { width:22px; height:22px; border-radius:50%; display:flex; align-items:center;
+  justify-content:center; font-size:11px; flex-shrink:0; }
+.dp-step-icon.pending { background:#e0e0e0; color:#999; }
+.dp-step-icon.running { background:#cce5ff; color:#004085; animation:pulse 1s infinite; }
+.dp-step-icon.completed { background:#d4edda; color:#155724; }
+.dp-step-icon.warning { background:#fff3cd; color:#856404; }
+.dp-step-icon.failed { background:#f8d7da; color:#721c24; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+.dp-step-name { flex:1; font-size:13px; color:#333; }
+.dp-step-status { font-size:11px; color:#999; }
+/* 日志区 */
+.dp-logs { padding:16px 20px; border-bottom:1px solid #eef0f5; }
+.dp-logs-title { font-size:13px; font-weight:600; color:#333; margin-bottom:8px; }
+.dp-log-box { background:#1e1e2e; color:#a0d2a0; font-family:'Consolas','Courier New',monospace;
+  font-size:12px; padding:12px; border-radius:8px; max-height:180px; overflow-y:auto; line-height:1.7; }
+.dp-log-box div { white-space:pre-wrap; word-break:break-all; }
+/* 结果区 */
+.dp-result { padding:16px 20px; flex:1; }
+.dp-result-title { font-size:13px; font-weight:600; color:#333; margin-bottom:8px; }
+.dp-result-content { background:#f8f9fc; border-radius:8px; padding:16px; font-size:13px;
+  line-height:1.8; color:#333; min-height:100px; white-space:pre-wrap; word-break:break-word; }
+.dp-result-empty { text-align:center; padding:40px; color:#bbb; }
+/* 底部按钮 */
+.dp-footer { padding:12px 20px; border-top:1px solid #eef0f5; display:flex; gap:8px;
+  justify-content:flex-end; flex-shrink:0; background:#fff; }
+/* 表格自定义 */
+.warehouse-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+</style>
+
+<div class="layui-card"><div class="layui-card-body"><div class="layui-row">
+    <div class="warehouse-toolbar">
+        <input type="text" id="searchKeyword" placeholder="搜索标题/摘要" class="layui-input" style="width:260px;display:inline-block;">
+        <button class="layui-btn layui-btn-normal" id="searchBtn"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+        <button class="layui-btn layui-btn-warm" id="batchDeepBtn" style="display:none;">
+            <i class="layui-icon layui-icon-flag"></i> 批量深度采集
+        </button>
+        <span id="batchInfo" style="font-size:12px;color:#999;display:none;"></span>
+    </div>
+</div></div></div>
+<div class="layui-card"><div class="layui-card-body" style="padding:0;">
+    <table id="table" lay-filter="table"></table>
+</div></div>
+
+<!-- 深度采集悬浮面板遮罩 -->
+<div class="deep-panel-overlay" id="deepOverlay" onclick="closeDeepPanel()"></div>
+
+<!-- 深度采集悬浮面板 -->
+<div class="deep-panel" id="deepPanel">
+    <div class="dp-header">
+        <h4><i class="layui-icon layui-icon-flag"></i> <span id="dpTitle">深度采集任务</span></h4>
+        <span class="dp-close" onclick="closeDeepPanel()">✕</span>
+    </div>
+    <div class="dp-body" id="dpBody">
+        <!-- 状态区 -->
+        <div class="dp-status" id="dpStatus">
+            <div class="dp-status-row">
+                <span id="dpStatusText" style="font-weight:600;">准备就绪</span>
+                <span class="dp-badge pending" id="dpBadge">等待中</span>
+            </div>
+            <div class="dp-progress">
+                <div class="dp-progress-bar" id="dpProgressBar"></div>
+            </div>
+            <div class="dp-progress-text" id="dpProgressText">0%</div>
+        </div>
+        <!-- 信息网格 -->
+        <div class="dp-info" id="dpInfo">
+            <div class="dp-info-item"><label>数据项</label><span id="dpItemTitle">-</span></div>
+            <div class="dp-info-item"><label>采集专员</label><span id="dpAgent">采集专员(collector)</span></div>
+            <div class="dp-info-item"><label>任务ID</label><span id="dpTaskId">-</span></div>
+            <div class="dp-info-item"><label>时间</label><span id="dpTime">-</span></div>
+        </div>
+        <!-- 步骤列表 -->
+        <div class="dp-steps" id="dpSteps">
+            <div class="dp-steps-title">📋 执行步骤</div>
+            <div id="dpStepsList"></div>
+        </div>
+        <!-- 日志区 -->
+        <div class="dp-logs" id="dpLogs">
+            <div class="dp-logs-title">📝 执行日志</div>
+            <div class="dp-log-box" id="dpLogBox"></div>
+        </div>
+        <!-- 结果区 -->
+        <div class="dp-result" id="dpResult">
+            <div class="dp-result-title">📊 采集结果</div>
+            <div id="dpResultContent"><div class="dp-result-empty">暂无采集结果</div></div>
+        </div>
+    </div>
+    <div class="dp-footer" id="dpFooter">
+        <button class="layui-btn layui-btn-primary" onclick="closeDeepPanel()">关闭</button>
+        <button class="layui-btn layui-btn-warm" id="dpReCollectBtn" style="display:none;" onclick="reCollectItem()">
+            <i class="layui-icon layui-icon-refresh"></i> 重新采集
+        </button>
+    </div>
+</div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['table','layer'], function(){
+    var table = layui.table, layer = layui.layer, $ = layui.$;
+    var currentItemId = null, currentTaskId = null, pollTimer = null;
+    var selectedItems = {};
+
+    var tableIns = table.render({
+        elem:'#table', url:'/admin/api/warehouse', page:true, limit:20, limits:[20],
+        cols:[[
+            {type:'checkbox'},
+            {field:'id',title:'ID',width:55},
+            {field:'title',title:'标题',width:260},
+            {field:'source_name',title:'来源',width:90},
+            {field:'deep_collected',title:'深度采集',width:90, templet:function(d){
+                return d.deep_collected == 1
+                    ? '<span class="layui-badge layui-bg-green">已完成</span>'
+                    : '<span class="layui-badge">未采集</span>';
+            }},
+            {field:'create_at',title:'入库时间',width:150},
+            {fixed:'right',title:'操作',width:250, templet:function(d){
+                var h = '<a class="layui-btn layui-btn-xs" lay-event="view">查看</a> ';
+                if (d.deep_collected == 1) {
+                    h += '<a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="viewDeep">查看采集</a> ';
+                    h += '<a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="reDeep">更新采集</a>';
+                } else {
+                    h += '<a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="deepCollect">深度采集</a>';
+                }
+                h += ' <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>';
+                return h;
+            }}
+        ]],
+        parseData:function(res){return{code:res.code,count:res.data.total,data:res.data.rows};}
+    });
+
+    $('#searchBtn').click(function(){ tableIns.reload({where:{keyword:$('#searchKeyword').val()},page:{curr:1}}); });
+
+    // 复选框变化时显示批量按钮
+    table.on('checkbox(table)', function(obj){
+        updateBatchBtn();
+    });
+
+    function updateBatchBtn(){
+        var checkStatus = table.checkStatus('table');
+        var data = checkStatus.data || [];
+        if(data.length > 0){
+            $('#batchDeepBtn').show();
+            $('#batchInfo').show().text('已选 ' + data.length + ' 项');
+        } else {
+            $('#batchDeepBtn').hide();
+            $('#batchInfo').hide();
+        }
+        selectedItems = {};
+        layui.each(data, function(i, d){ selectedItems[d.id] = d; });
+    }
+
+    // 批量深度采集
+    $('#batchDeepBtn').click(function(){
+        var ids = Object.keys(selectedItems);
+        if(ids.length === 0) return layer.msg('请先选择数据项');
+        layer.confirm('确定对选中的 ' + ids.length + ' 项执行深度采集？', function(idx){
+            layer.close(idx);
+            var loadIdx = layer.load();
+            $.ajax({
+                url:'/admin/api/warehouse/deep-collect/batch',
+                type:'POST',
+                contentType:'application/json',
+                data:JSON.stringify({item_ids: ids}),
+                success:function(r){
+                    layer.close(loadIdx);
+                    if(r.code === 0){
+                        layer.msg('批量采集完成，共 ' + ids.length + ' 项');
+                        tableIns.reload();
+                    } else {
+                        layer.msg(r.msg || '批量采集失败');
+                    }
+                },
+                error:function(){
+                    layer.close(loadIdx);
+                    layer.msg('请求失败');
+                }
+            });
+        });
+    });
+
+    // 工具事件
+    table.on('tool(table)', function(obj){
+        var d = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定删除？',function(idx){
+                $.ajax({url:'/admin/api/warehouse/'+d.id,type:'DELETE',success:function(r){
+                    layer.close(idx);
+                    if(r.code===0){tableIns.reload();layer.msg('删除成功');}
+                }});
+            });
+        } else if(obj.event === 'view'){
+            layer.open({type:1,title:'数据详情',area:'700px',shadeClose:true,
+                content:'<div style="padding:20px;"><h3>'+escHtml(d.title)+'</h3><p style="color:#666;margin:12px 0;">'+escHtml(d.summary)+'</p><p style="color:#999;">来源: '+escHtml(d.source_name)+'</p><p style="color:#999;">URL: <a href="'+escHtml(d.source_url)+'" target="_blank">'+escHtml(d.source_url)+'</a></p><p style="color:#999;">入库: '+d.create_at+'</p></div>'});
+        } else if(obj.event === 'deepCollect'){
+            // 首次深度采集
+            startDeepCollect(d.id);
+        } else if(obj.event === 'viewDeep'){
+            // 查看已采集的数据
+            viewDeepResult(d.id);
+        } else if(obj.event === 'reDeep'){
+            // 更新采集
+            startDeepCollect(d.id, 'update');
+        }
+    });
+
+    // 启动深度采集
+    function startDeepCollect(itemId, taskType){
+        taskType = taskType || 'deep';
+        currentItemId = itemId;
+        openDeepPanel(itemId, taskType);
+
+        $.ajax({
+            url:'/admin/api/warehouse/deep-collect',
+            type:'POST',
+            contentType:'application/json',
+            data:JSON.stringify({item_id: itemId, task_type: taskType}),
+            success:function(r){
+                if(r.code === 0){
+                    currentTaskId = r.data.task_id;
+                    $('#dpTaskId').text(currentTaskId);
+                    // 开始轮询状态
+                    startPolling(currentTaskId);
+                } else {
+                    updatePanelStatus('failed', '采集失败: ' + r.msg);
+                    addLog('[错误] ' + r.msg);
+                }
+            },
+            error:function(){
+                updatePanelStatus('failed', '请求失败');
+                addLog('[错误] 请求失败');
+            }
+        });
+    }
+
+    // 查看已采集结果
+    function viewDeepResult(itemId){
+        currentItemId = itemId;
+        openDeepPanel(itemId, 'view');
+        $('#dpTitle').text('查看深度采集结果');
+        $('#dpReCollectBtn').show().data('itemId', itemId);
+
+        $.get('/admin/api/warehouse/deep-collect/result/' + itemId, function(r){
+            if(r.code === 0 && r.data && r.data.task){
+                var task = r.data.task;
+                currentTaskId = task.id;
+                var rd = r.data.result_data || {};
+                // 更新状态
+                updatePanelStatus(task.status, getStatusText(task.status));
+                $('#dpProgressBar').css('width', (task.progress || 0) + '%');
+                $('#dpProgressText').text((task.progress || 0) + '%');
+                $('#dpTaskId').text(task.id);
+
+                // 步骤
+                var stepsHtml = '';
+                var steps = [];
+                try{ steps = JSON.parse(task.steps || '[]'); }catch(e){}
+                layui.each(steps, function(i, s){
+                    var icon = s.status || 'pending';
+                    var iconText = icon === 'completed' ? '✓' : icon === 'running' ? '⟳' : icon === 'failed' ? '✕' : icon === 'warning' ? '!' : '○';
+                    stepsHtml += '<div class="dp-step"><span class="dp-step-icon ' + icon + '">' + iconText + '</span>';
+                    stepsHtml += '<span class="dp-step-name">' + (s.name || '步骤' + (i+1)) + '</span>';
+                    stepsHtml += '<span class="dp-step-status">' + getStatusText(icon) + '</span></div>';
+                });
+                $('#dpStepsList').html(stepsHtml || '<div style="color:#999;font-size:12px;">暂无步骤信息</div>');
+
+                // 日志
+                $('#dpLogBox').html((task.logs || '').split('\n').map(function(l){ return '<div>' + escHtml(l) + '</div>'; }).join(''));
+
+                // 结果
+                showResultData(rd);
+            } else {
+                $('#dpResultContent').html('<div class="dp-result-empty">暂无采集数据</div>');
+            }
+        });
+    }
+
+    // 显示结果数据
+    function showResultData(data){
+        if(!data || $.isEmptyObject(data)){
+            $('#dpResultContent').html('<div class="dp-result-empty">暂无采集结果</div>');
+            return;
+        }
+        var html = '<div class="dp-result-content">';
+        if(data.ai_analysis){
+            html += '<h4 style="margin:0 0 8px;color:#1e3c72;">AI 分析结果</h4>';
+            html += '<div>' + escHtml(typeof data.ai_analysis === 'string' ? data.ai_analysis : JSON.stringify(data.ai_analysis, null, 2)) + '</div>';
+        }
+        if(data.crawled_content){
+            html += '<h4 style="margin:12px 0 8px;color:#1e3c72;">抓取内容摘要</h4>';
+            html += '<div>' + escHtml(data.crawled_content) + '</div>';
+        }
+        if(data.analysis_time){
+            html += '<p style="margin-top:12px;color:#999;font-size:11px;">分析时间: ' + data.analysis_time + '</p>';
+        }
+        html += '</div>';
+        $('#dpResultContent').html(html);
+    }
+
+    // 重新采集
+    window.reCollectItem = function(){
+        if(currentItemId){
+            startDeepCollect(currentItemId, 'update');
+        }
+    };
+
+    // 滚动到底部
+    function scrollToBottom(){
+        setTimeout(function(){
+            var el = $('#dpBody')[0];
+            if(el) el.scrollTop = el.scrollHeight;
+        }, 100);
+    }
+
+    // 轮询任务状态
+    function startPolling(taskId){
+        if(pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(function(){
+            $.get('/admin/api/warehouse/deep-collect/task/' + taskId, function(r){
+                if(r.code === 0 && r.data){
+                    var task = r.data;
+                    updatePanelProgress(task);
+
+                    if(task.status === 'completed' || task.status === 'failed'){
+                        clearInterval(pollTimer);
+                        pollTimer = null;
+                        // 显示结果
+                        var rd = task.result_data || {};
+                        if(typeof rd === 'string'){
+                            try{ rd = JSON.parse(rd); }catch(e){ rd = {raw: rd}; }
+                        }
+                        showResultData(rd);
+                        $('#dpReCollectBtn').show().data('itemId', currentItemId);
+                        // 刷新表格
+                        tableIns.reload();
+                    }
+                }
+            });
+        }, 2000);
+    }
+
+    // 更新面板进度
+    function updatePanelProgress(task){
+        updatePanelStatus(task.status, getStatusText(task.status));
+        $('#dpProgressBar').css('width', (task.progress || 0) + '%');
+        $('#dpProgressText').text((task.progress || 0) + '%');
+
+        // 步骤
+        var stepsHtml = '';
+        var steps = [];
+        try{ steps = JSON.parse(task.steps || '[]'); }catch(e){}
+        layui.each(steps, function(i, s){
+            var icon = s.status || 'pending';
+            var iconText = icon === 'completed' ? '✓' : icon === 'running' ? '⟳' : icon === 'failed' ? '✕' : icon === 'warning' ? '!' : '○';
+            stepsHtml += '<div class="dp-step"><span class="dp-step-icon ' + icon + '">' + iconText + '</span>';
+            stepsHtml += '<span class="dp-step-name">' + (s.name || '步骤' + (i+1)) + '</span>';
+            stepsHtml += '<span class="dp-step-status">' + getStatusText(icon) + '</span></div>';
+        });
+        $('#dpStepsList').html(stepsHtml);
+
+        // 日志
+        $('#dpLogBox').html((task.logs || '').split('\n').map(function(l){ return '<div>' + escHtml(l) + '</div>'; }).join(''));
+        scrollToBottom();
+    }
+
+    // 打开面板
+    function openDeepPanel(itemId, mode){
+        $('#deepOverlay').show();
+        $('#deepPanel').css('display','flex');
+        $('#dpTitle').text(mode === 'view' ? '查看深度采集结果' : '深度采集任务');
+        $('#dpReCollectBtn').hide();
+
+        // 重置
+        $('#dpProgressBar').css('width', '0%');
+        $('#dpProgressText').text('0%');
+        $('#dpStepsList').html('');
+        $('#dpLogBox').html('');
+        $('#dpResultContent').html('<div class="dp-result-empty">等待采集开始...</div>');
+        $('#dpTaskId').text('-');
+        $('#dpTime').text(new Date().toLocaleString());
+        updatePanelStatus('pending', '准备中');
+
+        // 获取数据项信息
+        $.get('/admin/api/warehouse/' + itemId, function(r){
+            if(r.code === 0 && r.data){
+                $('#dpItemTitle').text(r.data.title || '-');
+            }
+        });
+    }
+
+    // 关闭面板
+    window.closeDeepPanel = function(){
+        if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+        $('#deepOverlay').hide();
+        $('#deepPanel').hide();
+        currentItemId = null;
+        currentTaskId = null;
+    };
+
+    // 更新状态
+    function updatePanelStatus(status, text){
+        $('#dpStatusText').text(text);
+        var badge = $('#dpBadge');
+        badge.removeClass('pending running completed failed');
+        badge.addClass(status);
+        var statusMap = {pending:'等待中', running:'执行中', completed:'已完成', failed:'失败'};
+        badge.text(statusMap[status] || status);
+    }
+
+    // 添加日志
+    function addLog(msg){
+        var box = $('#dpLogBox');
+        box.append('<div>' + escHtml(msg) + '</div>');
+        scrollToBottom();
+    }
+
+    // 获取状态文本
+    function getStatusText(s){
+        var m = {pending:'等待中', running:'执行中', completed:'已完成', failed:'失败', warning:'警告'};
+        return m[s] || s;
+    }
+
+    // HTML 转义
+    function escHtml(s){
+        if(!s) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+});
+</script>
+{% end %}

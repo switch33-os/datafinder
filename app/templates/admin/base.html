@@ -336,6 +336,12 @@
                         </a>
                     </li>
                     <li>
+                        <a href="/admin/functions" class="menu-link">
+                            <span class="menu-icon"><i class="layui-icon layui-icon-component"></i></span>
+                            <span class="menu-text">功能管理</span>
+                        </a>
+                    </li>
+                    <li>
                         <a href="/admin/menus" class="menu-link">
                             <span class="menu-icon"><i class="layui-icon layui-icon-list"></i></span>
                             <span class="menu-text">菜单管理</span>
@@ -345,6 +351,24 @@
                 
                 <div class="menu-group-title">数据管理</div>
                 <ul class="menu-item-container">
+                    <li>
+                        <a href="/admin/watch" class="menu-link">
+                            <span class="menu-icon"><i class="layui-icon layui-icon-search"></i></span>
+                            <span class="menu-text">瞭望采集</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/admin/watch_sources" class="menu-link">
+                            <span class="menu-icon"><i class="layui-icon layui-icon-set-fill"></i></span>
+                            <span class="menu-text">瞭望源管理</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/admin/warehouse" class="menu-link">
+                            <span class="menu-icon"><i class="layui-icon layui-icon-template-1"></i></span>
+                            <span class="menu-text">数据仓库</span>
+                        </a>
+                    </li>
                     <li>
                         <a href="/admin/data" class="menu-link">
                             <span class="menu-icon"><i class="layui-icon layui-icon-data"></i></span>
@@ -418,6 +442,21 @@
     
     <script src="{{ static_url('dist/layui/layui.js') }}"></script>
     <script>
+        // ════════════════════════════════════════════
+        // 全局 AJAX XSRF 令牌 — 所有 POST/PUT/DELETE 请求自动带 _xsrf
+        // ════════════════════════════════════════════
+        function getCookie(name) {
+            var r = document.cookie.match(new RegExp('\\b' + name + '=([^;]*)\\b'));
+            return r ? r[1] : undefined;
+        }
+        layui.$.ajaxSetup({
+            beforeSend: function(xhr) {
+                var token = getCookie('_xsrf');
+                if (token) xhr.setRequestHeader('X-Xsrftoken', token);
+            }
+        });
+        var $ = layui.$;
+
         layui.use(['element', 'layer'], function(){
             var element = layui.element;
             var layer = layui.layer;

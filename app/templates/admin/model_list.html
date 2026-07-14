@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card">
+    <div class="layui-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <span>模型引擎</span>
+        <button class="layui-btn layui-btn-sm layui-btn-normal">
+            <i class="layui-icon layui-icon-add-1"></i> 接入模型
+        </button>
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-table" lay-skin="line">
+            <thead>
+                <tr><th>ID</th><th>模型名称</th><th>提供商</th><th>类型</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td>qwen3.5-plus</td><td>通义千问</td><td>对话</td><td><span class="layui-badge layui-bg-green">启用</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">配置</a></td></tr>
+                <tr><td>2</td><td>gpt-4o</td><td>OpenAI</td><td>多模态</td><td><span class="layui-badge layui-bg-green">启用</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">配置</a></td></tr>
+                <tr><td>3</td><td>deepseek-v4</td><td>DeepSeek</td><td>推理</td><td><span class="layui-badge">待配置</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">配置</a></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% end %}

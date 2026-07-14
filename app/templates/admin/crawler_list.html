@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="layui-card">
+    <div class="layui-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <span>采集管理</span>
+        <button class="layui-btn layui-btn-sm layui-btn-normal">
+            <i class="layui-icon layui-icon-add-1"></i> 新建任务
+        </button>
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-table" lay-skin="line">
+            <thead>
+                <tr><th>ID</th><th>任务名称</th><th>目标网站</th><th>频率</th><th>上次执行</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td>政策文件采集</td><td>gov.cn</td><td>每天</td><td>2024-06-15 08:00</td><td><span class="layui-badge layui-bg-green">运行中</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">管理</a></td></tr>
+                <tr><td>2</td><td>新闻资讯采集</td><td>news.cn</td><td>每小时</td><td>2024-06-15 14:30</td><td><span class="layui-badge layui-bg-green">运行中</span></td><td><a href="javascript:;" class="layui-btn layui-btn-xs">管理</a></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% end %}

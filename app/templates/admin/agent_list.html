@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block body %}
+<style>
+.agent-type-tag { padding:4px 12px; border-radius:14px; font-size:11px; font-weight:500; }
+.type-llm { background:rgba(102,126,234,.15); color:#667eea; }
+.type-api { background:rgba(26,179,148,.15); color:#1ab394; }
+.preview-window { position:fixed; top:0; right:0; width:520px; height:100vh; background:#fff; border-left:1px solid #e0e0e0; z-index:9999; transform:translateX(100%); transition:transform .3s; box-shadow:-4px 0 30px rgba(0,0,0,.1); display:flex; flex-direction:column; }
+.preview-window.open { transform:translateX(0); }
+.pw-header { background:linear-gradient(135deg,#1e3c72,#2a5298); color:#fff; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; }
+.pw-body { flex:1; overflow-y:auto; padding:20px; }
+.card-preview { border-radius:12px; padding:20px; background:#f8f9fc; border:1px solid #eef0f5; min-height:200px; }
+</style>
+
+<div class="layui-card"><div class="layui-card-body"><div class="layui-row">
+    <div class="layui-col-md6">
+        <input type="text" id="searchKeyword" placeholder="搜索名称/代码" class="layui-input" style="width:220px;display:inline-block;">
+        <button class="layui-btn layui-btn-normal" id="searchBtn"><i class="layui-icon layui-icon-search"></i> 搜索</button>
+        <span style="margin-left:10px;font-size:12px;color:#999;">类型:</span>
+        <button class="layui-btn layui-btn-xs layui-btn-primary filter-chip active" data-type="">全部</button>
+        <button class="layui-btn layui-btn-xs layui-btn-primary filter-chip" data-type="llm">LLM型</button>
+        <button class="layui-btn layui-btn-xs layui-btn-primary filter-chip" data-type="api">API型</button>
+    </div>
+    <div class="layui-col-md6" style="text-align:right;">
+        <button class="layui-btn" id="addBtn"><i class="layui-icon layui-icon-add-1"></i> 创建数字员工</button>
+    </div>
+</div></div></div>
+
+<div class="layui-card"><div class="layui-card-body" style="padding:0;">
+    <table id="table" lay-filter="table"></table>
+</div></div>
+
+<!-- 卡片预览窗 -->
+<div class="preview-window" id="previewWin">
+    <div class="pw-header">
+        <span><i class="layui-icon layui-icon-read"></i> 数据预览 / 卡片</span>
+        <span style="cursor:pointer;font-size:20px;" id="closePreview">X</span>
+    </div>
+    <div class="pw-body" id="previewBody"><div style="text-align:center;color:#999;padding:60px;">选择数据查看预览</div></div>
+</div>
+
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use(['table','form','layer'], function(){
+    var table = layui.table, form = layui.form, layer = layui.layer, $ = layui.$;
+    var currentType = '';
+
+    var tableIns = table.render({
+        elem:'#table', url:'/admin/api/agents', page:true, limit:20, limits:[20],
+        where:{agent_type:''},
+        cols:[[
+            {field:'id',title:'ID',width:55},
+            {field:'name',title:'名称',width:130},
+            {field:'code',title:'调度码',width:110, templet:function(d){return '<code style="background:#f0f2f5;padding:2px 6px;border-radius:4px;">@'+d.code+'</code>';}},
+            {field:'agent_type',title:'类型',width:75, templet:function(d){
+                return '<span class="agent-type-tag '+(d.agent_type=='llm'?'type-llm':'type-api')+'">'+(d.agent_type=='llm'?'LLM型':'API型')+'</span>';
+            }},
+            {field:'model_name',title:'模型',width:110},
+            {field:'description',title:'描述',width:180},
+            {field:'status',title:'状态',width:65, templet:function(d){
+                return d.status==1?'<span class="layui-badge layui-bg-green">启用</span>':'<span class="layui-badge">禁用</span>';
+            }},
+            {fixed:'right',title:'操作',width:240, templet:function(d){
+                var h = '<a class="layui-btn layui-btn-xs" lay-event="test">测试</a> ';
+                h += '<a class="layui-btn layui-btn-xs" lay-event="preview">预览</a> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="edit">编辑</a> ';
+                h += '<a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>';
+                return h;
+            }}
+        ]],
+        parseData:function(res){return{code:res.code,count:res.data.total,data:res.data.rows};}
+    });
+
+    $('#searchBtn').click(function(){ tableIns.reload({where:{keyword:$('#searchKeyword').val(),agent_type:currentType},page:{curr:1}}); });
+    $('.filter-chip').click(function(){
+        $('.filter-chip').removeClass('layui-btn-normal').addClass('layui-btn-primary');
+        $(this).addClass('layui-btn-normal').removeClass('layui-btn-primary');
+        currentType = $(this).data('type');
+        tableIns.reload({where:{keyword:$('#searchKeyword').val(),agent_type:currentType},page:{curr:1}});
+    });
+
+    function openForm(title, data, cb){
+        var d = data||{};
+        var content = '<form class="layui-form" style="padding:20px;max-height:70vh;overflow-y:auto;">'+
+            '<input type="hidden" name="agent_id" value="'+(d.id||'')+'">'+
+            '<div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input name="name" value="'+(d.name||'')+'" class="layui-input" required></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">调度码</label><div class="layui-input-block"><input name="code" value="'+(d.code||'')+'" placeholder="@xxx" class="layui-input" required></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">类型</label><div class="layui-input-block"><select name="agent_type" id="agentType" lay-filter="agentType"><option value="llm" '+((d.agent_type||'llm')=='llm'?'selected':'')+'>LLM型（大模型）</option><option value="api" '+(d.agent_type=='api'?'selected':'')+'>API型（接口）</option></select></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">描述</label><div class="layui-input-block"><input name="description" value="'+(d.description||'')+'" class="layui-input"></div></div>'+
+            '<div id="llmFields" style="display:'+(d.agent_type!='api'?'block':'none')+';">'+
+            '<div class="layui-form-item"><label class="layui-form-label">模型</label><div class="layui-input-block"><select name="model_engine_id" id="modelSelect"><option value="">系统默认</option></select></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">Prompt</label><div class="layui-input-block"><textarea name="system_prompt" class="layui-textarea" rows="4">'+(d.system_prompt||'')+'</textarea></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">技能</label><div class="layui-input-block"><textarea name="skill_config" class="layui-textarea" rows="2" placeholder=\'{"skills":["weather","news"]}\'>'+(d.skill_config||'{}')+'</textarea></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">Crawl4ai</label><div class="layui-input-block"><textarea name="crawl4ai_config" class="layui-textarea" rows="2" placeholder=\'{"enabled":true}\'>'+(d.crawl4ai_config||'{}')+'</textarea></div></div>'+
+            '</div>'+
+            '<div id="apiFields" style="display:'+(d.agent_type=='api'?'block':'none')+';">'+
+            '<div class="layui-form-item"><label class="layui-form-label">API URL</label><div class="layui-input-block"><input name="api_url" value="'+(d.api_url||'')+'" class="layui-input"></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">方法</label><div class="layui-input-block"><select name="api_method"><option value="GET" '+((d.api_method||'GET')=='GET'?'selected':'')+'>GET</option><option value="POST" '+((d.api_method||'GET')=='POST'?'selected':'')+'>POST</option></select></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">Headers</label><div class="layui-input-block"><textarea name="api_headers" class="layui-textarea" rows="3">'+(d.api_headers||'{}')+'</textarea></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">参数模板</label><div class="layui-input-block"><textarea name="api_params_template" class="layui-textarea" rows="2" placeholder=\'{"q":"{input}"}\'>'+(d.api_params_template||'{}')+'</textarea></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">响应类型</label><div class="layui-input-block"><select name="response_type"><option value="json" '+((d.response_type||'json')=='json'?'selected':'')+'>JSON</option><option value="card" '+((d.response_type||'json')=='card'?'selected':'')+'>卡片</option></select></div></div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">卡片模板</label><div class="layui-input-block"><textarea name="card_template" class="layui-textarea" rows="3" placeholder="HTML模板，变量用{key}">'+(d.card_template||'')+'</textarea></div></div>'+
+            '</div>'+
+            '<div class="layui-form-item"><label class="layui-form-label">状态</label><div class="layui-input-block"><select name="status"><option value="1" '+((d.status!=0)?'selected':'')+'>启用</option><option value="0" '+((d.status==0)?'selected':'')+'>禁用</option></select></div></div>'+
+            '</form>';
+        layer.open({type:1,title:title,area:'700px',content:content,btn:['保存','取消'],
+            success:function(layero){
+                form.render('select');
+                // 加载模型列表
+                $.get('/admin/api/agents', function(r){ if(r.data&&r.data.models){
+                    var h = '<option value="">系统默认</option>';
+                    layui.each(r.data.models, function(i,m){ h += '<option value="'+m.id+'" '+(d.model_engine_id==m.id?'selected':'')+'>'+m.name+'</option>'; });
+                    $('#modelSelect').html(h); form.render('select');
+                }});
+                // 切换类型
+                form.on('select(agentType)', function(data){
+                    var isApi = data.value === 'api';
+                    $('#llmFields').toggle(!isApi); $('#apiFields').toggle(isApi);
+                });
+            },
+            yes:function(idx, layero){
+                var payload = {};
+                $(layero).find('input,textarea,select').each(function(){ payload[this.name] = this.value; });
+                if(!payload.name||!payload.code) return layer.msg('名称和调度码不能为空');
+                payload.model_engine_id = payload.model_engine_id ? parseInt(payload.model_engine_id) : null;
+                payload.status = parseInt(payload.status)||1;
+                if(cb) cb(payload, idx);
+        }});
+    }
+
+    $('#addBtn').click(function(){
+        openForm('创建数字员工', null, function(p,idx){
+            $.ajax({url:'/admin/api/agents',type:'POST',contentType:'application/json',data:JSON.stringify(p),
+                success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('创建成功');}else layer.msg(r.msg);}});
+        });
+    });
+
+    table.on('tool(table)', function(obj){
+        var d = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定删除？',function(idx){
+                $.ajax({url:'/admin/api/agents/'+d.id,type:'DELETE',success:function(r){
+                    layer.close(idx); if(r.code===0){tableIns.reload();layer.msg('删除成功');}
+                }});
+            });
+        } else if(obj.event === 'edit'){
+            openForm('编辑数字员工', d, function(p,idx){
+                $.ajax({url:'/admin/api/agents/'+d.id,type:'PUT',contentType:'application/json',data:JSON.stringify(p),
+                    success:function(r){if(r.code===0){layer.close(idx);tableIns.reload();layer.msg('更新成功');}else layer.msg(r.msg);}});
+            });
+        } else if(obj.event === 'test'){
+            layer.prompt({title:'输入测试内容',value:'你好'}, function(txt, pidx){
+                layer.close(pidx);
+                var ldx = layer.load();
+                $.ajax({url:'/admin/api/agents/execute',type:'POST',contentType:'application/json',
+                    data:JSON.stringify({agent_code:d.code,input:txt}),
+                    success:function(r){
+                        layer.close(ldx);
+                        if(r.code===0){
+                            var res = r.data;
+                            var h = '<div style="padding:10px;"><b>'+res.agent_name+'</b> ('+res.type+')';
+                            if(res.type==='card') h += '<div class="card-preview">'+res.content+'</div>';
+                            else h += '<pre style="white-space:pre-wrap;background:#f5f5f5;padding:12px;border-radius:6px;margin-top:8px;">'+res.content+'</pre>';
+                            h += '<br><small style="color:#999;">Tokens: '+(res.tokens||'N/A')+' | 模型: '+(res.model_name||'N/A')+'</small></div>';
+                            layer.open({type:1,title:'执行结果',area:'600px',content:h});
+                        } else layer.msg(r.msg||'执行失败');
+                }});
+            });
+        } else if(obj.event === 'preview'){
+            var h = '<div><h4>'+d.name+'</h4><p style="color:#999;">@'+d.code+' | '+(d.agent_type=='llm'?'LLM型':'API型')+'</p>';
+            h += '<p>'+d.description+'</p>';
+            if(d.agent_type=='api'&&d.response_type=='card'&&d.card_template){
+                h += '<div class="card-preview" style="margin-top:12px;">'+d.card_template+'</div>';
+            }
+            h += '</div>';
+            $('#previewBody').html(h);
+            $('#previewWin').addClass('open');
+        }
+    });
+
+    $('#closePreview').click(function(){ $('#previewWin').removeClass('open'); });
+});
+</script>
+{% end %}
